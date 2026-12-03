@@ -130,4 +130,36 @@ class ReferralService(
     messageRepository.save(message)
     applicationEventPublisher.publishEvent(CommunityReferralCreatedEvent(newReferral.id))
   }
+
+  fun handleSentenceDeletedEvent(hmppsDomainEvent: HmppsDomainEvent, messageId: UUID) {
+    val personReference: String? = hmppsDomainEvent.personReference.getPersonReferenceTypeAndValue().second
+    val eventNumber: Int? = hmppsDomainEvent.additionalInformation["eventNumber"]?.toString()?.toIntOrNull()
+
+    telemetryClient.logToAppInsights(
+      "Probation-case.sentence.deleted event received",
+      mapOf(
+        "eventType" to hmppsDomainEvent.eventType,
+        "personReference" to personReference.toString(),
+        "eventNumber" to eventNumber.toString(),
+      ),
+    )
+
+    if (personReference == null || eventNumber == null) {
+      return logger.info("personReference or eventNumber missing from sentence.deleted event. messageId: $messageId")
+    }
+
+    val referralsToRemove = referralRepository.findByPersonReferenceAndEventNumber(personReference, eventNumber)
+    if (referralsToRemove.isEmpty()) {
+      return logger.info("No referral found for personReference: $personReference and eventNumber: $eventNumber. messageId: $messageId")
+    }
+
+    referralsToRemove.forEach { referral ->
+      val linkedMessages = messageRepository.findByReferral(referral)
+      linkedMessages.forEach { it.referral = null }
+      messageRepository.saveAll(linkedMessages)
+
+      logger.info("Removing referral with id: ${referral.id} following sentence.deleted event for personReference: $personReference and eventNumber: $eventNumber")
+      referralRepository.delete(referral)
+    }
+  }
 }

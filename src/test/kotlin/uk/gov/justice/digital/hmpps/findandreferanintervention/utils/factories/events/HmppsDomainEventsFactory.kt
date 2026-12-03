@@ -53,6 +53,25 @@ fun HmppsDomainEventsFactory.createRequirementCreatedEvent(
   occurredAt = ZonedDateTime.now(),
 )
 
+fun HmppsDomainEventsFactory.createSentenceDeletedEvent(
+  personReference: PersonReference = PersonReference(
+    listOf(
+      PersonReference.Identifier(
+        type = "CRN",
+        value = "X928972",
+      ),
+    ),
+  ),
+  eventNumber: String? = "1",
+) = this.create(
+  eventType = "probation-case.sentence.deleted",
+  personReference = personReference,
+  additionalInformation = mapOf(
+    Pair("eventNumber", eventNumber),
+  ),
+  occurredAt = ZonedDateTime.now(),
+)
+
 fun HmppsDomainEventsFactory.createLicenceConditionCreatedEvent(
   licconditionSubType: String? = "Building Choices",
   licconditionMainType: String? = "Licence - Accredited Programme",

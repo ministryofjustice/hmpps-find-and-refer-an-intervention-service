@@ -23,7 +23,7 @@ class DomainEventsListener(
   @SqsListener("hmppsdomaineventsqueue", factory = "hmppsQueueContainerFactoryProxy")
   fun receive(sqsMessage: SqsMessage) {
     when (sqsMessage.eventType) {
-      REQUIREMENT_CREATED, LICENCE_CONDITION_CREATED -> handleHmppsDomainEvent(sqsMessage)
+      REQUIREMENT_CREATED, LICENCE_CONDITION_CREATED, SENTENCE_DELETED -> handleHmppsDomainEvent(sqsMessage)
       else -> logger.info("Unknown event type ${sqsMessage.eventType}")
     }
   }
@@ -43,6 +43,7 @@ class DomainEventsListener(
       when (sqsMessage.eventType) {
         REQUIREMENT_CREATED -> referralService.handleRequirementCreatedEvent(hmppsDomainEvent, messageId)
         LICENCE_CONDITION_CREATED -> referralService.handleLicenceConditionCreatedEvent(hmppsDomainEvent, messageId)
+        SENTENCE_DELETED -> referralService.handleSentenceDeletedEvent(hmppsDomainEvent, messageId)
       }
     } else {
       return logger.info("Event with Id: ${sqsMessage.messageId} already exists. Skipping insert.")
@@ -52,5 +53,6 @@ class DomainEventsListener(
   companion object {
     const val REQUIREMENT_CREATED = "probation-case.requirement.created"
     const val LICENCE_CONDITION_CREATED = "probation-case.licence-condition.created"
+    const val SENTENCE_DELETED = "probation-case.sentence.deleted"
   }
 }
