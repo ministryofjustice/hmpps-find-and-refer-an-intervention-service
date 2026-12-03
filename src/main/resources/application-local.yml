@@ -37,7 +37,7 @@ hmpps.sqs:
       queueName: hmppsdomainevent
       dlqName: hmppsdomaineventdlq
       subscribeTopicId: hmppseventtopic
-      subscribeFilter: '{"eventType":[ "probation-case.requirement.created", "probation-case.licence-condition.created" ]}'
+      subscribeFilter: '{"eventType":[ "probation-case.requirement.created", "probation-case.licence-condition.created", "probation-case.sentence.deleted" ]}'
   topics:
     hmppseventtopic:
       arn: arn:aws:sns:eu-west-2:000000000000:hmppseventstopic

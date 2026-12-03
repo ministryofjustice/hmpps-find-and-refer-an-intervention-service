@@ -13,4 +13,6 @@ interface ReferralRepository : JpaRepository<Referral, UUID> {
     interventionName: String,
     sourcedFromReference: String,
   ): Referral?
+
+  fun findByPersonReferenceAndEventNumber(personReference: String, eventNumber: Int): List<Referral>
 }

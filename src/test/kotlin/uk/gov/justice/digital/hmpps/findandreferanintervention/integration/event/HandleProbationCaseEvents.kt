@@ -18,11 +18,13 @@ import uk.gov.justice.digital.hmpps.findandreferanintervention.jpa.repository.Me
 import uk.gov.justice.digital.hmpps.findandreferanintervention.jpa.repository.ReferralRepository
 import uk.gov.justice.digital.hmpps.findandreferanintervention.service.event.DomainEventsListener.Companion.LICENCE_CONDITION_CREATED
 import uk.gov.justice.digital.hmpps.findandreferanintervention.service.event.DomainEventsListener.Companion.REQUIREMENT_CREATED
+import uk.gov.justice.digital.hmpps.findandreferanintervention.service.event.DomainEventsListener.Companion.SENTENCE_DELETED
 import uk.gov.justice.digital.hmpps.findandreferanintervention.service.event.SqsMessage
 import uk.gov.justice.digital.hmpps.findandreferanintervention.utils.factories.events.HmppsDomainEventsFactory
 import uk.gov.justice.digital.hmpps.findandreferanintervention.utils.factories.events.create
 import uk.gov.justice.digital.hmpps.findandreferanintervention.utils.factories.events.createLicenceConditionCreatedEvent
 import uk.gov.justice.digital.hmpps.findandreferanintervention.utils.factories.events.createRequirementCreatedEvent
+import uk.gov.justice.digital.hmpps.findandreferanintervention.utils.factories.events.createSentenceDeletedEvent
 import java.time.Duration.ofSeconds
 import java.util.concurrent.TimeUnit
 import javax.sql.DataSource
@@ -176,6 +178,50 @@ class HandleProbationCaseEvents : IntegrationTestBase() {
 
     val message = messageRepository.findAll().first()
     assertThat(message.event.eventType).isEqualTo(LICENCE_CONDITION_CREATED)
+    assertThat(message.referral).isNull()
+  }
+
+  @Test
+  fun `handle probation-case sentence deleted event removes the referral but preserves message history`() {
+    sendDomainEvent(hmppsDomainEventsFactory.createRequirementCreatedEvent(eventNumber = "1"))
+    await withPollDelay ofSeconds(1) untilCallTo { hmppsDomainEventsQueue.countAllMessagesOnQueue() } matches { it == 0 }
+    assertThat(referralRepository.count()).isEqualTo(1)
+    verifyInterventionEventPublished()
+
+    sendDomainEvent(hmppsDomainEventsFactory.createSentenceDeletedEvent(eventNumber = "1"))
+    await withPollDelay ofSeconds(1) untilCallTo { hmppsDomainEventsQueue.countAllMessagesOnQueue() } matches { it == 0 }
+
+    assertThat(referralRepository.count()).isEqualTo(0)
+
+    val messages = messageRepository.findAll()
+    assertThat(messages).hasSize(2)
+    assertThat(messages.map { it.event.eventType }).containsExactlyInAnyOrder(REQUIREMENT_CREATED, SENTENCE_DELETED)
+    assertThat(messages).allSatisfy { assertThat(it.referral).isNull() }
+  }
+
+  @Test
+  fun `sentence deleted event for a different eventNumber does not remove the referral`() {
+    sendDomainEvent(hmppsDomainEventsFactory.createRequirementCreatedEvent(eventNumber = "1"))
+    await withPollDelay ofSeconds(1) untilCallTo { hmppsDomainEventsQueue.countAllMessagesOnQueue() } matches { it == 0 }
+    assertThat(referralRepository.count()).isEqualTo(1)
+    val referral = referralRepository.findAll().first()
+    verifyInterventionEventPublished()
+
+    sendDomainEvent(hmppsDomainEventsFactory.createSentenceDeletedEvent(eventNumber = "2"))
+    await withPollDelay ofSeconds(1) untilCallTo { hmppsDomainEventsQueue.countAllMessagesOnQueue() } matches { it == 0 }
+
+    assertThat(referralRepository.count()).isEqualTo(1)
+    assertThat(referralRepository.findAll().first().id).isEqualTo(referral.id)
+  }
+
+  @Test
+  fun `sentence deleted event with no matching referral still records message history`() {
+    sendDomainEvent(hmppsDomainEventsFactory.createSentenceDeletedEvent())
+    await withPollDelay ofSeconds(1) untilCallTo { hmppsDomainEventsQueue.countAllMessagesOnQueue() } matches { it == 0 }
+
+    assertThat(referralRepository.count()).isEqualTo(0)
+    val message = messageRepository.findAll().first()
+    assertThat(message.event.eventType).isEqualTo(SENTENCE_DELETED)
     assertThat(message.referral).isNull()
   }
 
